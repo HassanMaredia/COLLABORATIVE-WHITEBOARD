@@ -1,0 +1,1499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>CanvasBoard - Professional Whiteboard</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            background: #1e1e2e;
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        #board-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            cursor: default;
+            background: #f8fafc;
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            display: block;
+        }
+
+        /* Main Toolbar */
+        .main-toolbar {
+            position: fixed;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px);
+            border-radius: 20px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+            z-index: 100;
+            border: 1px solid rgba(203, 213, 225, 0.5);
+        }
+
+        .tool-btn {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+            font-size: 24px;
+            color: #475569;
+        }
+
+        .tool-btn:hover {
+            background: #f1f5f9;
+            transform: scale(1.02);
+        }
+
+        .tool-btn.active {
+            background: #3b82f6;
+            color: white;
+        }
+
+        /* Sidebars */
+        .shape-sidebar, .pen-sidebar, .template-sidebar {
+            position: fixed;
+            left: 90px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px);
+            border-radius: 20px;
+            padding: 16px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+            z-index: 99;
+            border: 1px solid rgba(203, 213, 225, 0.5);
+            width: 320px;
+            max-height: 85vh;
+            overflow-y: auto;
+            transition: all 0.3s ease;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateY(-50%) translateX(-20px);
+        }
+
+        .shape-sidebar.open, .pen-sidebar.open, .template-sidebar.open {
+            opacity: 1;
+            visibility: visible;
+            transform: translateY(-50%) translateX(0);
+        }
+
+        .sidebar-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .back-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            background: #f1f5f9;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            transition: all 0.2s;
+            color: #475569;
+        }
+
+        .back-btn:hover {
+            background: #e2e8f0;
+        }
+
+        .sidebar-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: #1e293b;
+        }
+
+        .template-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+        }
+
+        .template-card {
+            background: #f8fafc;
+            border-radius: 12px;
+            padding: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 1px solid #e2e8f0;
+            text-align: center;
+        }
+
+        .template-card:hover {
+            background: #f1f5f9;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .template-icon {
+            font-size: 32px;
+            margin-bottom: 8px;
+        }
+
+        .template-name {
+            font-size: 12px;
+            font-weight: 600;
+            color: #1e293b;
+            margin-bottom: 4px;
+        }
+
+        .template-desc {
+            font-size: 10px;
+            color: #64748b;
+        }
+
+        .sidebar-section {
+            margin-bottom: 20px;
+        }
+
+        .section-title {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #64748b;
+            margin-bottom: 12px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .pen-size-presets {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+
+        .pen-size-preset {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: #f1f5f9;
+            border: 2px solid #e2e8f0;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .pen-size-preset:hover {
+            background: #e2e8f0;
+            transform: scale(1.05);
+        }
+
+        .pen-size-preset.active {
+            border-color: #3b82f6;
+            background: #eff6ff;
+        }
+
+        .pen-size-indicator {
+            border-radius: 50%;
+            background: #475569;
+        }
+
+        .tool-option {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 8px;
+        }
+
+        .tool-option:hover {
+            background: #f1f5f9;
+        }
+
+        .tool-option.active {
+            background: #eff6ff;
+            border: 1px solid #3b82f6;
+        }
+
+        .tool-option-icon {
+            font-size: 24px;
+            width: 40px;
+            text-align: center;
+        }
+
+        .tool-option-info {
+            flex: 1;
+        }
+
+        .tool-option-name {
+            font-size: 14px;
+            font-weight: 500;
+            color: #1e293b;
+        }
+
+        .tool-option-desc {
+            font-size: 11px;
+            color: #64748b;
+        }
+
+        /* Color palette inside pen sidebar */
+        .pen-color-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 10px;
+            margin-top: 8px;
+        }
+
+        .pen-color-swatch {
+            width: 100%;
+            aspect-ratio: 1;
+            border-radius: 12px;
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+            transition: all 0.2s;
+        }
+
+        .pen-color-swatch:hover {
+            transform: scale(1.1);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+        }
+
+        .pen-color-swatch.active {
+            border: 3px solid #3b82f6;
+            transform: scale(1.05);
+        }
+
+        .shape-category {
+            margin-bottom: 20px;
+        }
+
+        .category-title {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #64748b;
+            margin-bottom: 12px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .shape-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        .shape-option {
+            width: 100%;
+            aspect-ratio: 1;
+            border-radius: 12px;
+            background: transparent;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            transition: all 0.2s;
+            color: #475569;
+        }
+
+        .shape-option:hover {
+            background: #f1f5f9;
+            transform: scale(1.05);
+        }
+
+        .shape-option.active {
+            background: #3b82f6;
+            color: white;
+        }
+
+        /* Top Bar */
+        .top-bar {
+            position: fixed;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px);
+            border-radius: 48px;
+            padding: 8px 20px;
+            display: flex;
+            gap: 12px;
+            z-index: 100;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+            border: 1px solid #e2e8f0;
+        }
+
+        .top-btn {
+            background: transparent;
+            border: none;
+            padding: 6px 16px;
+            border-radius: 32px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: 0.2s;
+            color: #1e293b;
+        }
+
+        .top-btn:hover {
+            background: #f1f5f9;
+        }
+
+        /* Zoom Controls */
+        .zoom-panel {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px);
+            border-radius: 40px;
+            padding: 8px;
+            display: flex;
+            gap: 8px;
+            z-index: 100;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .zoom-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: none;
+            background: white;
+            font-size: 20px;
+            cursor: pointer;
+            transition: 0.2s;
+            color: #475569;
+        }
+
+        .zoom-btn:hover {
+            background: #f1f5f9;
+        }
+
+        #zoom-level {
+            min-width: 50px;
+            text-align: center;
+            font-size: 13px;
+            font-weight: 500;
+            color: #475569;
+        }
+
+        /* Main Color Palette (bottom) */
+        .color-palette {
+            position: fixed;
+            bottom: 20px;
+            left: 100px;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(8px);
+            border-radius: 40px;
+            padding: 8px 16px;
+            display: flex;
+            gap: 12px;
+            z-index: 100;
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+            flex-wrap: wrap;
+            max-width: 500px;
+        }
+
+        .color-swatch {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 2px solid white;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+            transition: transform 0.1s;
+        }
+
+        .color-swatch:hover {
+            transform: scale(1.1);
+        }
+
+        /* Sticky Note Editor */
+        .note-editor {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+            z-index: 1000;
+            width: 350px;
+        }
+
+        .note-editor h3 {
+            margin-bottom: 16px;
+            color: #1e293b;
+        }
+
+        .note-editor textarea {
+            width: 100%;
+            height: 180px;
+            margin: 10px 0;
+            padding: 12px;
+            border-radius: 12px;
+            border: 1px solid #cbd5e1;
+            font-family: inherit;
+            font-size: 14px;
+            resize: vertical;
+            outline: none;
+        }
+
+        .note-editor .button-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .note-editor button {
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-weight: 500;
+        }
+
+        .note-editor button.save {
+            background: #3b82f6;
+            color: white;
+            flex: 1;
+        }
+
+        .note-editor button.cancel {
+            background: #e2e8f0;
+            color: #475569;
+            flex: 1;
+        }
+
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 12px;
+            background: #f1f5f9;
+            border-radius: 32px;
+            font-size: 12px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #22c55e;
+        }
+    </style>
+</head>
+<body>
+    <div id="board-container">
+        <canvas id="whiteboard"></canvas>
+    </div>
+
+    <!-- Main Toolbar -->
+    <div class="main-toolbar">
+        <button class="tool-btn" data-tool="select" title="Select & Move (V)">🎯</button>
+        <button class="tool-btn" data-tool="hand" title="Hand (H)">✋</button>
+        <button class="tool-btn" id="pen-btn" title="Pen (P)">✏️</button>
+        <button class="tool-btn" id="shapes-btn" title="Shapes">🔷</button>
+        <button class="tool-btn" id="templates-btn" title="Templates">📋</button>
+        <button class="tool-btn" data-tool="sticky" title="Sticky Note (N)">📝</button>
+        <button class="tool-btn" id="eraser-btn" data-tool="eraser" title="Eraser - Click template to delete entire template">🗑️</button>
+    </div>
+
+    <!-- Shape Sidebar -->
+    <div class="shape-sidebar" id="shape-sidebar">
+        <div class="sidebar-header">
+            <button class="back-btn" id="shape-back-btn">←</button>
+            <span class="sidebar-title">Shapes Library</span>
+        </div>
+        <div class="shape-category">
+            <div class="category-title">Basic Shapes</div>
+            <div class="shape-grid">
+                <button class="shape-option" data-shape="rectangle">□</button>
+                <button class="shape-option" data-shape="circle">○</button>
+                <button class="shape-option" data-shape="triangle">▲</button>
+                <button class="shape-option" data-shape="square">■</button>
+            </div>
+        </div>
+        <div class="shape-category">
+            <div class="category-title">More Shapes</div>
+            <div class="shape-grid">
+                <button class="shape-option" data-shape="diamond">♦</button>
+                <button class="shape-option" data-shape="star">★</button>
+                <button class="shape-option" data-shape="heart">❤</button>
+                <button class="shape-option" data-shape="cloud">☁</button>
+            </div>
+        </div>
+        <div class="shape-category">
+            <div class="category-title">Arrows & Lines</div>
+            <div class="shape-grid">
+                <button class="shape-option" data-shape="line">─</button>
+                <button class="shape-option" data-shape="arrow-right">→</button>
+                <button class="shape-option" data-shape="arrow-left">←</button>
+                <button class="shape-option" data-shape="arrow-up">↑</button>
+                <button class="shape-option" data-shape="arrow-down">↓</button>
+                <button class="shape-option" data-shape="double-arrow">↔</button>
+            </div>
+        </div>
+        <div class="shape-category">
+            <div class="category-title">Special</div>
+            <div class="shape-grid">
+                <button class="shape-option" data-shape="hexagon">⬡</button>
+                <button class="shape-option" data-shape="cross">✚</button>
+                <button class="shape-option" data-shape="checkmark">✓</button>
+                <button class="shape-option" data-shape="flag">⚐</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Pen Settings Sidebar (with Colors section, no eraser) -->
+    <div class="pen-sidebar" id="pen-sidebar">
+        <div class="sidebar-header">
+            <button class="back-btn" id="pen-back-btn">←</button>
+            <span class="sidebar-title">Pen Settings</span>
+        </div>
+        <div class="sidebar-section">
+            <div class="section-title">Pen Types</div>
+            <div class="tool-option" data-pen-type="normal" id="pen-normal">
+                <div class="tool-option-icon">✏️</div>
+                <div class="tool-option-info">
+                    <div class="tool-option-name">Normal Pen</div>
+                    <div class="tool-option-desc">Standard drawing pen</div>
+                </div>
+            </div>
+            <div class="tool-option" data-pen-type="highlighter" id="pen-highlighter">
+                <div class="tool-option-icon">🟡</div>
+                <div class="tool-option-info">
+                    <div class="tool-option-name">Highlighter</div>
+                    <div class="tool-option-desc">Semi-transparent</div>
+                </div>
+            </div>
+            <div class="tool-option" data-pen-type="marker" id="pen-marker">
+                <div class="tool-option-icon">🖍️</div>
+                <div class="tool-option-info">
+                    <div class="tool-option-name">Marker</div>
+                    <div class="tool-option-desc">Bold and vibrant</div>
+                </div>
+            </div>
+        </div>
+        <div class="sidebar-section">
+            <div class="section-title">Pen Size</div>
+            <div class="pen-size-presets">
+                <div class="pen-size-preset" data-size="2"><div class="pen-size-indicator" style="width:4px;height:4px;"></div></div>
+                <div class="pen-size-preset" data-size="4"><div class="pen-size-indicator" style="width:8px;height:8px;"></div></div>
+                <div class="pen-size-preset" data-size="8"><div class="pen-size-indicator" style="width:16px;height:16px;"></div></div>
+                <div class="pen-size-preset" data-size="12"><div class="pen-size-indicator" style="width:24px;height:24px;"></div></div>
+                <div class="pen-size-preset" data-size="16"><div class="pen-size-indicator" style="width:32px;height:32px;"></div></div>
+                <div class="pen-size-preset" data-size="20"><div class="pen-size-indicator" style="width:40px;height:40px;"></div></div>
+            </div>
+        </div>
+        <div class="sidebar-section">
+            <div class="section-title">Pen Colors</div>
+            <div class="pen-color-grid" id="pen-color-grid">
+                <div class="pen-color-swatch" style="background:#000000;"></div>
+                <div class="pen-color-swatch" style="background:#ffffff; border:2px solid #cbd5e1;"></div>
+                <div class="pen-color-swatch" style="background:#ef4444;"></div>
+                <div class="pen-color-swatch" style="background:#3b82f6;"></div>
+                <div class="pen-color-swatch" style="background:#22c55e;"></div>
+                <div class="pen-color-swatch" style="background:#f59e0b;"></div>
+                <div class="pen-color-swatch" style="background:#a855f7;"></div>
+                <div class="pen-color-swatch" style="background:#ec4899;"></div>
+                <div class="pen-color-swatch" style="background:#fef08a;"></div>
+                <div class="pen-color-swatch" style="background:#94a3b8;"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Templates Sidebar -->
+    <div class="template-sidebar" id="template-sidebar">
+        <div class="sidebar-header">
+            <button class="back-btn" id="template-back-btn">←</button>
+            <span class="sidebar-title">Templates</span>
+        </div>
+        <div class="sidebar-section">
+            <div class="section-title">Click to Add Template</div>
+            <div class="template-grid">
+                <div class="template-card" data-template="mindmap">
+                    <div class="template-icon">🧠</div>
+                    <div class="template-name">Mind Map</div>
+                    <div class="template-desc">Brainstorming & ideas</div>
+                </div>
+                <div class="template-card" data-template="kanban">
+                    <div class="template-icon">📊</div>
+                    <div class="template-name">Kanban Board</div>
+                    <div class="template-desc">Task management</div>
+                </div>
+                <div class="template-card" data-template="swot">
+                    <div class="template-icon">📈</div>
+                    <div class="template-name">SWOT Analysis</div>
+                    <div class="template-desc">Strengths, Weaknesses</div>
+                </div>
+                <div class="template-card" data-template="timeline">
+                    <div class="template-icon">⏰</div>
+                    <div class="template-name">Timeline</div>
+                    <div class="template-desc">Project schedule</div>
+                </div>
+                <div class="template-card" data-template="flowchart">
+                    <div class="template-icon">🔄</div>
+                    <div class="template-name">Flowchart</div>
+                    <div class="template-desc">Process mapping</div>
+                </div>
+                <div class="template-card" data-template="venn">
+                    <div class="template-icon">⚪</div>
+                    <div class="template-name">Venn Diagram</div>
+                    <div class="template-desc">Compare & contrast</div>
+                </div>
+                <div class="template-card" data-template="calendar">
+                    <div class="template-icon">📅</div>
+                    <div class="template-name">Calendar</div>
+                    <div class="template-desc">Monthly planner</div>
+                </div>
+                <div class="template-card" data-template="orgchart">
+                    <div class="template-icon">👥</div>
+                    <div class="template-name">Org Chart</div>
+                    <div class="template-desc">Team structure</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Top Bar -->
+    <div class="top-bar">
+        <button class="top-btn" id="export-png">📸 Export PNG</button>
+        <button class="top-btn" id="export-json">💾 Save Board</button>
+        <button class="top-btn" id="load-json">📂 Load Board</button>
+        <button class="top-btn" id="clear-board">🗑️ Clear All</button>
+        <div class="connection-status"><div class="status-dot"></div><span>Ready</span></div>
+    </div>
+
+    <!-- Zoom Panel -->
+    <div class="zoom-panel">
+        <button class="zoom-btn" id="zoom-out">−</button>
+        <span id="zoom-level">100%</span>
+        <button class="zoom-btn" id="zoom-in">+</button>
+        <button class="zoom-btn" id="zoom-fit">⛶</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('whiteboard');
+        const ctx = canvas.getContext('2d');
+        const container = document.getElementById('board-container');
+        
+        let shapes = [];
+        let currentTool = 'select';
+        let currentColor = '#000000';
+        let penSize = 4;
+        let penType = 'normal';
+        let selectedShapeId = null;
+        
+        // Track template groups
+        let nextGroupId = 1000;
+        
+        let panX = 0, panY = 0;
+        let zoom = 1.0;
+        let isPanning = false;
+        let panStartX = 0, panStartY = 0;
+        
+        let isDrawing = false;
+        let drawStart = { x: 0, y: 0 };
+        let previewShape = null;
+        
+        let isPenDrawing = false;
+        let currentPath = null;
+        
+        let isMoving = false;
+        let movingShapeId = null;
+        let moveStartX = 0, moveStartY = 0;
+        
+        let isShapeSidebarOpen = false;
+        let isPenSidebarOpen = false;
+        let isTemplateSidebarOpen = false;
+        
+        function generateId() { return Date.now() + '-' + Math.random().toString(36).substr(2, 9); }
+        
+        function getCanvasCoords(e) {
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            let clientX = e.clientX, clientY = e.clientY;
+            if (e.touches) { clientX = e.touches[0].clientX; clientY = e.touches[0].clientY; }
+            const canvasX = (clientX - rect.left) * scaleX;
+            const canvasY = (clientY - rect.top) * scaleY;
+            return { x: (canvasX - panX) / zoom, y: (canvasY - panY) / zoom };
+        }
+        
+        // Draw dynamic grid
+        function drawGrid() {
+            let gridSize = 30;
+            if (zoom < 0.3) gridSize = 120;
+            else if (zoom < 0.5) gridSize = 60;
+            else if (zoom < 0.8) gridSize = 40;
+            else if (zoom < 1.5) gridSize = 30;
+            else if (zoom < 2.5) gridSize = 20;
+            else if (zoom < 4) gridSize = 15;
+            else gridSize = 10;
+            
+            const startX = Math.floor((-panX) / (gridSize * zoom)) * gridSize;
+            const startY = Math.floor((-panY) / (gridSize * zoom)) * gridSize;
+            const endX = startX + canvas.width / zoom + gridSize;
+            const endY = startY + canvas.height / zoom + gridSize;
+            
+            ctx.save();
+            ctx.translate(panX, panY);
+            ctx.scale(zoom, zoom);
+            ctx.beginPath();
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.lineWidth = 1 / zoom;
+            for (let x = startX; x <= endX; x += gridSize) {
+                ctx.beginPath(); ctx.moveTo(x, startY); ctx.lineTo(x, endY); ctx.stroke();
+            }
+            for (let y = startY; y <= endY; y += gridSize) {
+                ctx.beginPath(); ctx.moveTo(startX, y); ctx.lineTo(endX, y); ctx.stroke();
+            }
+            ctx.restore();
+        }
+        
+        function drawShape(ctx, shape) {
+            const w = shape.width, h = shape.height;
+            const cx = w/2, cy = h/2;
+            ctx.fillStyle = shape.color;
+            ctx.strokeStyle = '#475569';
+            ctx.lineWidth = 2;
+            
+            switch(shape.type) {
+                case 'rectangle': ctx.fillRect(0,0,w,h); ctx.strokeRect(0,0,w,h); break;
+                case 'square': const s = Math.min(w,h); ctx.fillRect(0,0,s,s); ctx.strokeRect(0,0,s,s); break;
+                case 'circle': ctx.beginPath(); ctx.ellipse(cx,cy,w/2,h/2,0,0,Math.PI*2); ctx.fill(); ctx.stroke(); break;
+                case 'triangle': ctx.beginPath(); ctx.moveTo(cx,0); ctx.lineTo(w,h); ctx.lineTo(0,h); ctx.closePath(); ctx.fill(); ctx.stroke(); break;
+                case 'diamond': ctx.beginPath(); ctx.moveTo(cx,0); ctx.lineTo(w,cy); ctx.lineTo(cx,h); ctx.lineTo(0,cy); ctx.closePath(); ctx.fill(); ctx.stroke(); break;
+                case 'star':
+                    ctx.beginPath();
+                    for(let i=0;i<10;i++) {
+                        let r = i%2===0 ? w/2 : w/4;
+                        let a = Math.PI*2*i/10 - Math.PI/2;
+                        let x = cx + r*Math.cos(a);
+                        let y = cy + r*Math.sin(a);
+                        if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+                    }
+                    ctx.closePath(); ctx.fill(); ctx.stroke(); break;
+                case 'heart':
+                    ctx.beginPath();
+                    ctx.moveTo(cx, cy+h/3);
+                    ctx.bezierCurveTo(cx, cy-h/3, cx-w/2, cy-h/3, cx-w/2, cy);
+                    ctx.bezierCurveTo(cx-w/2, cy+h/2, cx, cy+h*0.8, cx, cy+h);
+                    ctx.bezierCurveTo(cx, cy+h*0.8, cx+w/2, cy+h/2, cx+w/2, cy);
+                    ctx.bezierCurveTo(cx+w/2, cy-h/3, cx, cy-h/3, cx, cy+h/3);
+                    ctx.fill(); ctx.stroke(); break;
+                case 'cloud':
+                    ctx.beginPath();
+                    ctx.ellipse(cx-w/4, cy, w/3, h/2, 0, 0, Math.PI*2);
+                    ctx.ellipse(cx+w/4, cy, w/3, h/2, 0, 0, Math.PI*2);
+                    ctx.ellipse(cx, cy-h/4, w/3, h/2.5, 0, 0, Math.PI*2);
+                    ctx.fill(); ctx.stroke(); break;
+                case 'line': ctx.beginPath(); ctx.moveTo(0,cy); ctx.lineTo(w,cy); ctx.stroke(); break;
+                case 'arrow-right':
+                    ctx.beginPath();
+                    ctx.moveTo(0,cy); ctx.lineTo(w-10,cy); ctx.lineTo(w-20,cy-8);
+                    ctx.moveTo(w-10,cy); ctx.lineTo(w-20,cy+8); ctx.stroke(); break;
+                case 'arrow-left':
+                    ctx.beginPath();
+                    ctx.moveTo(w,cy); ctx.lineTo(10,cy); ctx.lineTo(20,cy-8);
+                    ctx.moveTo(10,cy); ctx.lineTo(20,cy+8); ctx.stroke(); break;
+                case 'arrow-up':
+                    ctx.beginPath();
+                    ctx.moveTo(cx,h); ctx.lineTo(cx,10); ctx.lineTo(cx-8,20);
+                    ctx.moveTo(cx,10); ctx.lineTo(cx+8,20); ctx.stroke(); break;
+                case 'arrow-down':
+                    ctx.beginPath();
+                    ctx.moveTo(cx,0); ctx.lineTo(cx,h-10); ctx.lineTo(cx-8,h-20);
+                    ctx.moveTo(cx,h-10); ctx.lineTo(cx+8,h-20); ctx.stroke(); break;
+                case 'double-arrow':
+                    ctx.beginPath();
+                    ctx.moveTo(0,cy); ctx.lineTo(w,cy);
+                    ctx.moveTo(10,cy-6); ctx.lineTo(0,cy); ctx.lineTo(10,cy+6);
+                    ctx.moveTo(w-10,cy-6); ctx.lineTo(w,cy); ctx.lineTo(w-10,cy+6);
+                    ctx.stroke(); break;
+                case 'hexagon':
+                    ctx.beginPath();
+                    for(let i=0;i<6;i++) {
+                        let a = Math.PI*2*i/6 - Math.PI/2;
+                        let x = cx + (w/2)*Math.cos(a);
+                        let y = cy + (h/2)*Math.sin(a);
+                        if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+                    }
+                    ctx.closePath(); ctx.fill(); ctx.stroke(); break;
+                case 'cross':
+                    ctx.fillRect(w/2-5,0,10,h); ctx.fillRect(0,h/2-5,w,10);
+                    ctx.strokeRect(w/2-5,0,10,h); ctx.strokeRect(0,h/2-5,w,10); break;
+                case 'checkmark':
+                    ctx.beginPath(); ctx.moveTo(w/4,h/2); ctx.lineTo(w/2,h*0.7); ctx.lineTo(w*0.8,h/3); ctx.stroke(); break;
+                case 'flag':
+                    ctx.fillRect(0,0,8,h);
+                    ctx.beginPath(); ctx.moveTo(8,0); ctx.lineTo(w,h/3); ctx.lineTo(8,h*0.6); ctx.fill(); break;
+                default: ctx.fillRect(0,0,w,h); ctx.strokeRect(0,0,w,h);
+            }
+        }
+        
+        function isPointInShape(shape, x, y) {
+            if (shape.type === 'path' && shape.points) {
+                for (const p of shape.points) {
+                    const dx = p.x - x, dy = p.y - y;
+                    if (Math.sqrt(dx*dx + dy*dy) < 15) return true;
+                }
+                return false;
+            } else if (shape.type !== 'path') {
+                return (x >= shape.x && x <= shape.x + shape.width && y >= shape.y && y <= shape.y + shape.height);
+            }
+            return false;
+        }
+        
+        // Find all shapes in a template group
+        function findShapesByGroup(groupId) {
+            return shapes.filter(s => s.groupId === groupId);
+        }
+        
+        // Delete entire template group
+        function deleteTemplateGroup(groupId) {
+            shapes = shapes.filter(s => s.groupId !== groupId);
+            if (selectedShapeId && shapes.find(s => s.id === selectedShapeId) === undefined) {
+                selectedShapeId = null;
+            }
+            render();
+            saveToLocal();
+        }
+        
+        function resizeCanvas() {
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+            render();
+        }
+        
+        function render() {
+            if (!ctx) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawGrid();
+            ctx.save();
+            ctx.translate(panX, panY);
+            ctx.scale(zoom, zoom);
+            
+            for (const shape of shapes) {
+                if (shape.type === 'path') {
+                    ctx.beginPath();
+                    if (shape.penType === 'highlighter') ctx.globalAlpha = 0.4;
+                    else if (shape.penType === 'marker') ctx.globalAlpha = 0.9;
+                    else ctx.globalAlpha = 1;
+                    ctx.strokeStyle = shape.color;
+                    ctx.lineWidth = shape.size;
+                    ctx.lineCap = 'round';
+                    ctx.lineJoin = 'round';
+                    if (shape.points && shape.points.length > 0) {
+                        ctx.moveTo(shape.points[0].x, shape.points[0].y);
+                        for (let i = 1; i < shape.points.length; i++) ctx.lineTo(shape.points[i].x, shape.points[i].y);
+                        ctx.stroke();
+                    }
+                    ctx.globalAlpha = 1;
+                } else if (shape.type === 'sticky') {
+                    ctx.save();
+                    ctx.translate(shape.x, shape.y);
+                    ctx.fillStyle = shape.color;
+                    ctx.shadowBlur = 4;
+                    ctx.fillRect(0, 0, shape.width, shape.height);
+                    ctx.fillStyle = '#1e293b';
+                    ctx.font = '14px system-ui';
+                    ctx.shadowBlur = 0;
+                    if (shape.text) {
+                        shape.text.split('\n').forEach((line, i) => { if(i<8) ctx.fillText(line, 8, 22 + i*18); });
+                    }
+                    ctx.restore();
+                } else {
+                    ctx.save();
+                    ctx.translate(shape.x, shape.y);
+                    drawShape(ctx, shape);
+                    ctx.restore();
+                }
+                if (selectedShapeId === shape.id) {
+                    ctx.save();
+                    ctx.translate(shape.x, shape.y);
+                    ctx.strokeStyle = '#3b82f6';
+                    ctx.lineWidth = 3 / zoom;
+                    ctx.strokeRect(-2, -2, shape.width + 4, shape.height + 4);
+                    ctx.restore();
+                }
+            }
+            
+            if (previewShape && isDrawing && currentTool !== 'pen' && currentTool !== 'sticky') {
+                ctx.fillStyle = previewShape.color + '80';
+                ctx.fillRect(previewShape.x, previewShape.y, previewShape.width, previewShape.height);
+                ctx.strokeStyle = '#475569';
+                ctx.strokeRect(previewShape.x, previewShape.y, previewShape.width, previewShape.height);
+            }
+            
+            if (isPenDrawing && currentPath && currentPath.points.length > 1) {
+                ctx.beginPath();
+                if (penType === 'highlighter') ctx.globalAlpha = 0.4;
+                else if (penType === 'marker') ctx.globalAlpha = 0.9;
+                ctx.strokeStyle = currentColor;
+                ctx.lineWidth = penSize;
+                ctx.lineCap = 'round';
+                ctx.lineJoin = 'round';
+                ctx.moveTo(currentPath.points[0].x, currentPath.points[0].y);
+                for (let i = 1; i < currentPath.points.length; i++) ctx.lineTo(currentPath.points[i].x, currentPath.points[i].y);
+                ctx.stroke();
+                ctx.globalAlpha = 1;
+            }
+            ctx.restore();
+        }
+        
+        function addShape(shapeData) {
+            const newShape = { id: generateId(), timestamp: Date.now(), ...shapeData };
+            shapes.push(newShape);
+            render();
+            saveToLocal();
+            return newShape;
+        }
+        
+        function addShapeToGroup(shapeData, groupId) {
+            const newShape = { id: generateId(), timestamp: Date.now(), groupId: groupId, ...shapeData };
+            shapes.push(newShape);
+            return newShape;
+        }
+        
+        function deleteShape(id) {
+            const shapeToDelete = shapes.find(s => s.id === id);
+            if (shapeToDelete && shapeToDelete.groupId) {
+                deleteTemplateGroup(shapeToDelete.groupId);
+            } else {
+                shapes = shapes.filter(s => s.id !== id);
+                if (selectedShapeId === id) selectedShapeId = null;
+                render();
+                saveToLocal();
+            }
+        }
+        
+        function saveToLocal() { localStorage.setItem('whiteboard_data', JSON.stringify(shapes)); }
+        function loadFromLocal() {
+            const saved = localStorage.getItem('whiteboard_data');
+            if (saved) { shapes = JSON.parse(saved); render(); }
+        }
+        
+        function startPenPath(point) {
+            currentPath = { type: 'path', points: [point], color: currentColor, size: penSize, penType: penType, timestamp: Date.now() };
+            isPenDrawing = true;
+        }
+        
+        function addPenPoint(point) {
+            if (currentPath && isPenDrawing) { currentPath.points.push(point); render(); }
+        }
+        
+        function finishPenPath() {
+            if (currentPath && currentPath.points.length > 1) addShape(currentPath);
+            currentPath = null;
+            isPenDrawing = false;
+        }
+        
+        function showNoteEditor(noteId, currentText, noteColor, isNew, position) {
+            const modal = document.createElement('div');
+            modal.className = 'note-editor';
+            modal.innerHTML = `<h3>${isNew ? 'Create New Note' : 'Edit Sticky Note'}</h3>
+                <textarea id="note-text">${currentText}</textarea>
+                <div class="button-group"><button class="save">${isNew ? 'Create' : 'Save'}</button><button class="cancel">Cancel</button></div>`;
+            document.body.appendChild(modal);
+            const ta = modal.querySelector('#note-text');
+            ta.focus();
+            modal.querySelector('.save').onclick = () => {
+                if (ta.value.trim()) {
+                    if (isNew && position) addShape({ type: 'sticky', x: position.x-90, y: position.y-75, width: 180, height: 150, color: noteColor, text: ta.value });
+                    else if (noteId) updateShape(noteId, { text: ta.value });
+                }
+                modal.remove();
+            };
+            modal.querySelector('.cancel').onclick = () => modal.remove();
+        }
+        
+        function updateShape(id, updates) {
+            const shape = shapes.find(s => s.id === id);
+            if (shape) { Object.assign(shape, updates); render(); saveToLocal(); }
+        }
+        
+        // ==================== TEMPLATES ====================
+        function addTemplate(templateType) {
+            const centerX = -panX / zoom + canvas.width / (2 * zoom);
+            const centerY = -panY / zoom + canvas.height / (2 * zoom);
+            const groupId = nextGroupId++;
+            
+            switch(templateType) {
+                case 'mindmap':
+                    addShapeToGroup({ type: 'circle', x: centerX - 100, y: centerY - 80, width: 200, height: 160, color: '#bfdbfe' }, groupId);
+                    addShapeToGroup({ type: 'sticky', x: centerX - 180, y: centerY - 150, width: 140, height: 100, color: '#fef08a', text: 'Idea 1' }, groupId);
+                    addShapeToGroup({ type: 'sticky', x: centerX + 40, y: centerY - 150, width: 140, height: 100, color: '#bbf7d0', text: 'Idea 2' }, groupId);
+                    addShapeToGroup({ type: 'sticky', x: centerX - 180, y: centerY + 50, width: 140, height: 100, color: '#fecaca', text: 'Idea 3' }, groupId);
+                    addShapeToGroup({ type: 'sticky', x: centerX + 40, y: centerY + 50, width: 140, height: 100, color: '#e9d5ff', text: 'Idea 4' }, groupId);
+                    addShapeToGroup({ type: 'sticky', x: centerX - 70, y: centerY - 30, width: 140, height: 60, color: '#fed7aa', text: 'Main Topic' }, groupId);
+                    break;
+                    
+                case 'kanban':
+                    addShapeToGroup({ type: 'sticky', x: centerX - 300, y: centerY - 80, width: 180, height: 250, color: '#fef08a', text: 'To Do\n\n• Task 1\n• Task 2\n• Task 3' }, groupId);
+                    addShapeToGroup({ type: 'sticky', x: centerX - 80, y: centerY - 80, width: 180, height: 250, color: '#bfdbfe', text: 'In Progress\n\n• Task 1\n• Task 2' }, groupId);
+                    addShapeToGroup({ type: 'sticky', x: centerX + 140, y: centerY - 80, width: 180, height: 250, color: '#bbf7d0', text: 'Done\n\n• Task 1\n• Task 2\n• Task 3\n• Task 4' }, groupId);
+                    break;
+                    
+                case 'swot':
+                    addShapeToGroup({ type: 'rectangle', x: centerX - 200, y: centerY - 120, width: 180, height: 120, color: '#bbf7d0' }, groupId);
+                    addShapeToGroup({ type: 'sticky', x: centerX - 190, y: centerY - 110, width: 160, height: 100, color: '#bbf7d0', text: 'Strengths\n• Team expertise\n• Strong brand' }, groupId);
+                    addShapeToGroup({ type: 'rectangle', x: centerX + 20, y: centerY - 120, width: 180, height: 120, color: '#fecaca' }, groupId);
+                    addShapeToGroup({ type: 'sticky', x: centerX + 30, y: centerY - 110, width: 160, height: 100, color: '#fecaca', text: 'Weaknesses\n• Limited budget\n• Small team' }, groupId);
+                    addShapeToGroup({ type: 'rectangle', x: centerX - 200, y: centerY + 20, width: 180, height: 120, color: '#bfdbfe' }, groupId);
+                    addShapeToGroup({ type: 'sticky', x: centerX - 190, y: centerY + 30, width: 160, height: 100, color: '#bfdbfe', text: 'Opportunities\n• New markets\n• Technology' }, groupId);
+                    addShapeToGroup({ type: 'rectangle', x: centerX + 20, y: centerY + 20, width: 180, height: 120, color: '#fed7aa' }, groupId);
+                    addShapeToGroup({ type: 'sticky', x: centerX + 30, y: centerY + 30, width: 160, height: 100, color: '#fed7aa', text: 'Threats\n• Competition\n• Regulations' }, groupId);
+                    break;
+                    
+                case 'timeline':
+                    for (let i = 0; i < 5; i++) {
+                        addShapeToGroup({ type: 'circle', x: centerX - 200 + i * 100, y: centerY, width: 40, height: 40, color: '#3b82f6' }, groupId);
+                        addShapeToGroup({ type: 'sticky', x: centerX - 210 + i * 100, y: centerY + 30, width: 100, height: 60, color: '#fef08a', text: `Phase ${i+1}` }, groupId);
+                        if (i < 4) {
+                            addShapeToGroup({ type: 'line', x: centerX - 160 + i * 100, y: centerY + 20, width: 60, height: 2, color: '#475569' }, groupId);
+                        }
+                    }
+                    break;
+                    
+                case 'flowchart':
+                    addShapeToGroup({ type: 'rectangle', x: centerX - 60, y: centerY - 150, width: 120, height: 50, color: '#bfdbfe' }, groupId);
+                    addShapeToGroup({ type: 'sticky', x: centerX - 55, y: centerY - 145, width: 110, height: 40, color: '#bfdbfe', text: 'Start' }, groupId);
+                    addShapeToGroup({ type: 'diamond', x: centerX - 60, y: centerY - 50, width: 120, height: 80, color: '#fef08a' }, groupId);
+                    addShapeToGroup({ type: 'sticky', x: centerX - 55, y: centerY - 40, width: 110, height: 60, color: '#fef08a', text: 'Decision?' }, groupId);
+                    addShapeToGroup({ type: 'rectangle', x: centerX - 200, y: centerY + 50, width: 120, height: 50, color: '#bbf7d0' }, groupId);
+                    addShapeToGroup({ type: 'sticky', x: centerX - 195, y: centerY + 55, width: 110, height: 40, color: '#bbf7d0', text: 'Option A' }, groupId);
+                    addShapeToGroup({ type: 'rectangle', x: centerX + 80, y: centerY + 50, width: 120, height: 50, color: '#fecaca' }, groupId);
+                    addShapeToGroup({ type: 'sticky', x: centerX + 85, y: centerY + 55, width: 110, height: 40, color: '#fecaca', text: 'Option B' }, groupId);
+                    break;
+                    
+                case 'venn':
+                    addShapeToGroup({ type: 'circle', x: centerX - 60, y: centerY, width: 140, height: 140, color: '#bfdbfe80' }, groupId);
+                    addShapeToGroup({ type: 'circle', x: centerX + 60, y: centerY, width: 140, height: 140, color: '#fecaca80' }, groupId);
+                    addShapeToGroup({ type: 'circle', x: centerX, y: centerY - 60, width: 140, height: 140, color: '#bbf7d080' }, groupId);
+                    addShapeToGroup({ type: 'sticky', x: centerX - 100, y: centerY - 20, width: 100, height: 60, color: '#bfdbfe', text: 'Set A' }, groupId);
+                    addShapeToGroup({ type: 'sticky', x: centerX + 20, y: centerY - 20, width: 100, height: 60, color: '#fecaca', text: 'Set B' }, groupId);
+                    addShapeToGroup({ type: 'sticky', x: centerX - 40, y: centerY - 100, width: 100, height: 60, color: '#bbf7d0', text: 'Set C' }, groupId);
+                    break;
+                    
+                case 'calendar':
+                    for (let row = 0; row < 5; row++) {
+                        for (let col = 0; col < 7; col++) {
+                            addShapeToGroup({ type: 'rectangle', x: centerX - 180 + col * 55, y: centerY - 100 + row * 45, width: 50, height: 40, color: '#f1f5f9' }, groupId);
+                        }
+                    }
+                    for (let i = 0; i < 7; i++) {
+                        addShapeToGroup({ type: 'sticky', x: centerX - 180 + i * 55, y: centerY - 130, width: 50, height: 25, color: '#e2e8f0', text: ['S','M','T','W','T','F','S'][i] }, groupId);
+                    }
+                    break;
+                    
+                case 'orgchart':
+                    addShapeToGroup({ type: 'rectangle', x: centerX - 60, y: centerY - 150, width: 120, height: 50, color: '#3b82f6' }, groupId);
+                    addShapeToGroup({ type: 'sticky', x: centerX - 55, y: centerY - 145, width: 110, height: 40, color: '#3b82f6', text: 'CEO' }, groupId);
+                    addShapeToGroup({ type: 'rectangle', x: centerX - 200, y: centerY - 30, width: 120, height: 50, color: '#60a5fa' }, groupId);
+                    addShapeToGroup({ type: 'sticky', x: centerX - 195, y: centerY - 25, width: 110, height: 40, color: '#60a5fa', text: 'Manager A' }, groupId);
+                    addShapeToGroup({ type: 'rectangle', x: centerX + 80, y: centerY - 30, width: 120, height: 50, color: '#60a5fa' }, groupId);
+                    addShapeToGroup({ type: 'sticky', x: centerX + 85, y: centerY - 25, width: 110, height: 40, color: '#60a5fa', text: 'Manager B' }, groupId);
+                    break;
+            }
+            render();
+            saveToLocal();
+        }
+        
+        // Mouse handlers
+        function handleMouseDown(e) {
+            e.preventDefault();
+            const coords = getCanvasCoords(e);
+            
+            if (currentTool === 'hand') {
+                isPanning = true;
+                panStartX = e.clientX - panX;
+                panStartY = e.clientY - panY;
+                container.style.cursor = 'grabbing';
+            }
+            else if (currentTool === 'pen') {
+                startPenPath(coords);
+                container.style.cursor = 'crosshair';
+            }
+            else if (currentTool !== 'select' && currentTool !== 'hand' && currentTool !== 'pen' && currentTool !== 'sticky' && currentTool !== 'eraser') {
+                isDrawing = true;
+                drawStart = { x: coords.x, y: coords.y };
+                previewShape = { type: currentTool, x: coords.x, y: coords.y, width: 0, height: 0, color: currentColor };
+            }
+            else if (currentTool === 'sticky') {
+                showNoteEditor(null, 'Write your note here...', currentColor, true, coords);
+            }
+            else if (currentTool === 'select') {
+                let clickedShape = null;
+                for (let i = shapes.length-1; i >= 0; i--) {
+                    if (isPointInShape(shapes[i], coords.x, coords.y)) { clickedShape = shapes[i]; break; }
+                }
+                if (clickedShape) {
+                    selectedShapeId = clickedShape.id;
+                    isMoving = true;
+                    movingShapeId = clickedShape.id;
+                    moveStartX = coords.x;
+                    moveStartY = coords.y;
+                    render();
+                    if (clickedShape.type === 'sticky') {
+                        const ct = Date.now();
+                        if (window.lastClick && window.lastClick.id === clickedShape.id && ct - window.lastClick.time < 300) {
+                            showNoteEditor(clickedShape.id, clickedShape.text, clickedShape.color, false, null);
+                            isMoving = false;
+                        }
+                        window.lastClick = { id: clickedShape.id, time: ct };
+                    }
+                } else { selectedShapeId = null; render(); }
+            }
+            else if (currentTool === 'eraser') {
+                let clickedShape = null;
+                for (let i = shapes.length-1; i >= 0; i--) {
+                    if (isPointInShape(shapes[i], coords.x, coords.y)) { 
+                        clickedShape = shapes[i]; 
+                        break; 
+                    }
+                }
+                if (clickedShape) {
+                    if (clickedShape.groupId) {
+                        deleteTemplateGroup(clickedShape.groupId);
+                    } else {
+                        deleteShape(clickedShape.id);
+                    }
+                }
+            }
+        }
+        
+        function handleMouseMove(e) {
+            if (isPanning) {
+                panX = e.clientX - panStartX;
+                panY = e.clientY - panStartY;
+                render();
+            }
+            else if (isMoving && currentTool === 'select' && movingShapeId) {
+                const coords = getCanvasCoords(e);
+                const shape = shapes.find(s => s.id === movingShapeId);
+                if (shape) {
+                    if (shape.type === 'path' && shape.points) {
+                        shape.points = shape.points.map(p => ({ x: p.x + (coords.x - moveStartX), y: p.y + (coords.y - moveStartY) }));
+                    } else if (shape.type !== 'path') {
+                        shape.x += coords.x - moveStartX;
+                        shape.y += coords.y - moveStartY;
+                    }
+                    moveStartX = coords.x;
+                    moveStartY = coords.y;
+                    render();
+                    saveToLocal();
+                }
+            }
+            else if (isPenDrawing && currentTool === 'pen') {
+                addPenPoint(getCanvasCoords(e));
+            }
+            else if (isDrawing && previewShape) {
+                const coords = getCanvasCoords(e);
+                previewShape.width = Math.abs(coords.x - drawStart.x);
+                previewShape.height = Math.abs(coords.y - drawStart.y);
+                previewShape.x = Math.min(drawStart.x, coords.x);
+                previewShape.y = Math.min(drawStart.y, coords.y);
+                render();
+            }
+        }
+        
+        function handleMouseUp(e) {
+            if (isMoving) { isMoving = false; movingShapeId = null; saveToLocal(); }
+            else if (isPenDrawing && currentTool === 'pen') { finishPenPath(); container.style.cursor = 'default'; }
+            else if (isDrawing && previewShape && previewShape.width > 5 && previewShape.height > 5) {
+                addShape({ type: previewShape.type, x: previewShape.x, y: previewShape.y, width: previewShape.width, height: previewShape.height, color: previewShape.color });
+            }
+            isDrawing = false;
+            previewShape = null;
+            isPanning = false;
+            container.style.cursor = 'default';
+            render();
+        }
+        
+        function handleWheel(e) {
+            e.preventDefault();
+            const delta = e.deltaY > 0 ? 0.9 : 1.1;
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+            const newZoom = Math.min(5, Math.max(0.2, zoom * delta));
+            panX = mouseX - (mouseX - panX) * (newZoom / zoom);
+            panY = mouseY - (mouseY - panY) * (newZoom / zoom);
+            zoom = newZoom;
+            document.getElementById('zoom-level').innerText = Math.round(zoom*100)+'%';
+            render();
+        }
+        
+        function zoomIn() {
+            const cx = canvas.width/2, cy = canvas.height/2;
+            const nz = Math.min(5, zoom*1.2);
+            panX = cx - (cx - panX) * (nz/zoom);
+            panY = cy - (cy - panY) * (nz/zoom);
+            zoom = nz;
+            document.getElementById('zoom-level').innerText = Math.round(zoom*100)+'%';
+            render();
+        }
+        
+        function zoomOut() {
+            const cx = canvas.width/2, cy = canvas.height/2;
+            const nz = Math.max(0.2, zoom*0.8);
+            panX = cx - (cx - panX) * (nz/zoom);
+            panY = cy - (cy - panY) * (nz/zoom);
+            zoom = nz;
+            document.getElementById('zoom-level').innerText = Math.round(zoom*100)+'%';
+            render();
+        }
+        
+        function fitToContent() {
+            if (shapes.length === 0) { panX = canvas.width/2; panY = canvas.height/2; zoom = 1; }
+            else {
+                let minX=Infinity, minY=Infinity, maxX=-Infinity, maxY=-Infinity;
+                shapes.forEach(s => {
+                    if (s.type === 'path') s.points.forEach(p => { minX=Math.min(minX,p.x); minY=Math.min(minY,p.y); maxX=Math.max(maxX,p.x); maxY=Math.max(maxY,p.y); });
+                    else { minX=Math.min(minX,s.x); minY=Math.min(minY,s.y); maxX=Math.max(maxX,s.x+s.width); maxY=Math.max(maxY,s.y+s.height); }
+                });
+                const w = maxX-minX, h = maxY-minY;
+                zoom = Math.min(canvas.width/w, canvas.height/h) * 0.8;
+                panX = canvas.width/2 - (minX + w/2) * zoom;
+                panY = canvas.height/2 - (minY + h/2) * zoom;
+            }
+            document.getElementById('zoom-level').innerText = Math.round(zoom*100)+'%';
+            render();
+        }
+        
+        function exportPNG() {
+            const ec = document.createElement('canvas');
+            ec.width = 2000; ec.height = 2000;
+            const ectx = ec.getContext('2d');
+            ectx.fillStyle = '#f8fafc';
+            ectx.fillRect(0,0,2000,2000);
+            shapes.forEach(s => {
+                if (s.type === 'path') {
+                    ectx.beginPath();
+                    ectx.strokeStyle = s.color;
+                    ectx.lineWidth = s.size;
+                    if (s.points && s.points.length) {
+                        ectx.moveTo(s.points[0].x, s.points[0].y);
+                        for(let i=1;i<s.points.length;i++) ectx.lineTo(s.points[i].x, s.points[i].y);
+                        ectx.stroke();
+                    }
+                } else if (s.type === 'sticky') {
+                    ectx.fillStyle = s.color;
+                    ectx.fillRect(s.x, s.y, s.width, s.height);
+                    ectx.fillStyle = '#1e293b';
+                    ectx.font = '14px system-ui';
+                    if (s.text) s.text.split('\n').forEach((l,i) => ectx.fillText(l, s.x+8, s.y+22+i*18));
+                } else {
+                    ectx.save();
+                    ectx.translate(s.x, s.y);
+                    drawShape(ectx, s);
+                    ectx.restore();
+                }
+            });
+            const link = document.createElement('a');
+            link.download = 'whiteboard.png';
+            link.href = ec.toDataURL();
+            link.click();
+        }
+        
+        function exportJSON() {
+            const a = document.createElement('a');
+            a.download = 'board.json';
+            a.href = URL.createObjectURL(new Blob([JSON.stringify(shapes)], {type:'application/json'}));
+            a.click();
+        }
+        
+        function loadJSON() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'application/json';
+            input.onchange = e => {
+                const file = e.target.files[0];
+                const reader = new FileReader();
+                reader.onload = ev => { shapes = JSON.parse(ev.target.result); render(); saveToLocal(); };
+                reader.readAsText(file);
+            };
+            input.click();
+        }
+        
+        function clearBoard() { if(confirm('Clear everything?')) { shapes = []; selectedShapeId = null; render(); saveToLocal(); } }
+        
+        function closeAllSidebars() {
+            if(isShapeSidebarOpen) { document.getElementById('shape-sidebar').classList.remove('open'); document.getElementById('shapes-btn').classList.remove('active'); isShapeSidebarOpen=false; }
+            if(isPenSidebarOpen) { document.getElementById('pen-sidebar').classList.remove('open'); document.getElementById('pen-btn').classList.remove('active'); isPenSidebarOpen=false; }
+            if(isTemplateSidebarOpen) { document.getElementById('template-sidebar').classList.remove('open'); document.getElementById('templates-btn').classList.remove('active'); isTemplateSidebarOpen=false; }
+        }
+        
+        function toggleShapeSidebar() {
+            if(isPenSidebarOpen) { document.getElementById('pen-sidebar').classList.remove('open'); document.getElementById('pen-btn').classList.remove('active'); isPenSidebarOpen=false; }
+            if(isTemplateSidebarOpen) { document.getElementById('template-sidebar').classList.remove('open'); document.getElementById('templates-btn').classList.remove('active'); isTemplateSidebarOpen=false; }
+            const sb = document.getElementById('shape-sidebar');
+            if(isShapeSidebarOpen) { sb.classList.remove('open'); document.getElementById('shapes-btn').classList.remove('active'); isShapeSidebarOpen=false; }
+            else { sb.classList.add('open'); document.getElementById('shapes-btn').classList.add('active'); isShapeSidebarOpen=true; }
+        }
+        
+        function togglePenSidebar() {
+            if(isShapeSidebarOpen) { document.getElementById('shape-sidebar').classList.remove('open'); document.getElementById('shapes-btn').classList.remove('active'); isShapeSidebarOpen=false; }
+            if(isTemplateSidebarOpen) { document.getElementById('template-sidebar').classList.remove('open'); document.getElementById('templates-btn').classList.remove('active'); isTemplateSidebarOpen=false; }
+            const sb = document.getElementById('pen-sidebar');
+            if(isPenSidebarOpen) { sb.classList.remove('open'); document.getElementById('pen-btn').classList.remove('active'); isPenSidebarOpen=false; }
+            else { sb.classList.add('open'); document.getElementById('pen-btn').classList.add('active'); isPenSidebarOpen=true; }
+        }
+        
+        function toggleTemplateSidebar() {
+            if(isShapeSidebarOpen) { document.getElementById('shape-sidebar').classList.remove('open'); document.getElementById('shapes-btn').classList.remove('active'); isShapeSidebarOpen=false; }
+            if(isPenSidebarOpen) { document.getElementById('pen-sidebar').classList.remove('open'); document.getElementById('pen-btn').classList.remove('active'); isPenSidebarOpen=false; }
+            const sb = document.getElementById('template-sidebar');
+            if(isTemplateSidebarOpen) { sb.classList.remove('open'); document.getElementById('templates-btn').classList.remove('active'); isTemplateSidebarOpen=false; }
+            else { sb.classList.add('open'); document.getElementById('templates-btn').classList.add('active'); isTemplateSidebarOpen=true; }
+        }
+        
+        function setActiveTool(tool) {
+            currentTool = tool;
+            document.querySelectorAll('.tool-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.shape-option').forEach(opt => opt.classList.remove('active'));
+            if (tool === 'select' || tool === 'hand' || tool === 'sticky' || tool === 'eraser') {
+                document.querySelector(`[data-tool="${tool}"]`)?.classList.add('active');
+                if (tool !== 'eraser') closeAllSidebars();
+            } else if (tool === 'pen') { document.getElementById('pen-btn').classList.add('active'); }
+            else { document.querySelectorAll(`[data-shape="${tool}"]`).forEach(opt => opt.classList.add('active')); document.getElementById('shapes-btn').classList.add('active'); }
+            container.style.cursor = (tool === 'pen') ? 'crosshair' : 'default';
+        }
+        
+        function setPenType(type) { penType = type; document.querySelectorAll('[data-pen-type]').forEach(el => el.classList.remove('active')); document.getElementById(`pen-${type}`).classList.add('active'); }
+        function setPenSize(size) { penSize = parseInt(size); document.querySelectorAll('.pen-size-preset').forEach(p => p.classList.remove('active')); document.querySelector(`.pen-size-preset[data-size="${size}"]`).classList.add('active'); }
+        function setPenColor(color) { 
+            currentColor = color; 
+            document.querySelectorAll('.pen-color-swatch').forEach(sw => sw.classList.remove('active'));
+            const swatches = document.querySelectorAll('.pen-color-swatch');
+            for (let sw of swatches) {
+                if (sw.style.backgroundColor === color || (color === '#ffffff' && sw.style.backgroundColor === 'rgb(255, 255, 255)')) {
+                    sw.classList.add('active');
+                }
+            }
+        }
+        
+        window.addEventListener('resize', () => { resizeCanvas(); render(); });
+        container.addEventListener('mousedown', handleMouseDown);
+        window.addEventListener('mousemove', handleMouseMove);
+        window.addEventListener('mouseup', handleMouseUp);
+        container.addEventListener('wheel', handleWheel, { passive: false });
+        
+        document.getElementById('zoom-in').onclick = zoomIn;
+        document.getElementById('zoom-out').onclick = zoomOut;
+        document.getElementById('zoom-fit').onclick = fitToContent;
+        document.getElementById('export-png').onclick = exportPNG;
+        document.getElementById('export-json').onclick = exportJSON;
+        document.getElementById('load-json').onclick = loadJSON;
+        document.getElementById('clear-board').onclick = clearBoard;
+        
+        document.getElementById('pen-btn').onclick = () => { setActiveTool('pen'); togglePenSidebar(); };
+        document.getElementById('shapes-btn').onclick = toggleShapeSidebar;
+        document.getElementById('templates-btn').onclick = toggleTemplateSidebar;
+        document.getElementById('eraser-btn').onclick = () => { setActiveTool('eraser'); closeAllSidebars(); };
+        document.getElementById('shape-back-btn').onclick = closeAllSidebars;
+        document.getElementById('pen-back-btn').onclick = closeAllSidebars;
+        document.getElementById('template-back-btn').onclick = closeAllSidebars;
+        
+        document.querySelectorAll('.tool-btn').forEach(btn => {
+            if (!['pen-btn','shapes-btn','templates-btn','eraser-btn'].includes(btn.id)) {
+                btn.onclick = () => { setActiveTool(btn.dataset.tool); closeAllSidebars(); };
+            }
+        });
+        document.querySelectorAll('.shape-option').forEach(opt => { opt.onclick = () => setActiveTool(opt.dataset.shape); });
+        
+        document.querySelectorAll('.template-card').forEach(card => {
+            card.onclick = () => { addTemplate(card.dataset.template); closeAllSidebars(); };
+        });
+        
+        document.getElementById('pen-normal').onclick = () => setPenType('normal');
+        document.getElementById('pen-highlighter').onclick = () => setPenType('highlighter');
+        document.getElementById('pen-marker').onclick = () => setPenType('marker');
+        document.querySelectorAll('.pen-size-preset').forEach(p => { p.onclick = () => setPenSize(p.dataset.size); });
+        
+        // Pen color swatches
+        document.querySelectorAll('.pen-color-swatch').forEach(sw => {
+            sw.onclick = () => {
+                let color = sw.style.backgroundColor;
+                if (color === 'rgb(255, 255, 255)') color = '#ffffff';
+                else if (color === 'rgb(0, 0, 0)') color = '#000000';
+                setPenColor(color);
+            };
+        });
+        
+        // Main color palette
+        document.querySelectorAll('.color-swatch').forEach(sw => {
+            sw.onclick = () => {
+                let color = sw.style.backgroundColor;
+                if (color === 'rgb(255, 255, 255)') color = '#ffffff';
+                else if (color === 'rgb(0, 0, 0)') color = '#000000';
+                setPenColor(color);
+                document.querySelectorAll('.color-swatch').forEach(s => s.style.transform = 'scale(1)');
+                sw.style.transform = 'scale(1.15)';
+                setTimeout(() => sw.style.transform = 'scale(1)', 200);
+            };
+        });
+        
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'v') setActiveTool('select');
+            if (e.key === 'h') setActiveTool('hand');
+            if (e.key === 'p') { setActiveTool('pen'); togglePenSidebar(); }
+            if (e.key === 'n') setActiveTool('sticky');
+            if (e.key === 'Delete' && selectedShapeId) deleteShape(selectedShapeId);
+            if (e.key === 'Escape') { selectedShapeId = null; render(); closeAllSidebars(); }
+        });
+        
+        shapes.push({ id: generateId(), type: 'sticky', x: 200, y: 200, width: 300, height: 240, color: '#fef08a', text: 'Welcome to CanvasBoard!\n\n✏️ PEN SETTINGS NOW HAS COLORS!\n\nClick the Pen button ✏️\nChoose from:\n• Pen Types (Normal/Highlighter/Marker)\n• Pen Sizes\n• Pen Colors (10 colors!)\n\n📋 Templates: Add and delete entire templates\n🗑️ Eraser: Click any template to delete it all\n\nTry changing pen color in the pen sidebar!', timestamp: Date.now() });
+        
+        resizeCanvas();
+        loadFromLocal();
+        setActiveTool('select');
+        setPenType('normal');
+        setPenSize(4);
+        setPenColor('#000000');
+        render();
+    </script>
+</body>
+</html>
